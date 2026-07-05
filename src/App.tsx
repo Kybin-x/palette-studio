@@ -203,6 +203,28 @@ function App() {
     pushColors(next, "manual", { rule });
   }
 
+  function updateFromWheel(event: React.PointerEvent<HTMLButtonElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const x = event.clientX - centerX;
+    const y = event.clientY - centerY;
+    const radius = Math.min(rect.width, rect.height) / 2;
+    const distance = Math.min(Math.hypot(x, y), radius);
+    const hue = Math.round((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    const saturation = Math.round((distance / radius) * 100);
+    const light = colors[selectedColor]?.hsl.l ?? 54;
+    const baseColor = hslColor({ h: hue, s: saturation, l: light });
+
+    if (rule === "free") {
+      const next = colors.map((color, index) => (index === selectedColor ? baseColor : color));
+      pushColors(next, "manual", { rule, colorWheel: true });
+    } else {
+      pushColors(createHarmony(baseColor.hex, rule), "manual", { rule, colorWheel: true });
+    }
+    setNotice(`色轮已选择 ${baseColor.hex}`);
+  }
+
   function applyRule(nextRule: HarmonyRule) {
     setRule(nextRule);
     if (nextRule === "free") return;
@@ -479,6 +501,33 @@ function App() {
     const current = colors[selectedColor];
     return (
       <div className="controlGroup">
+        <label>色轮辅助</label>
+        <button className="colorWheel" onPointerDown={updateFromWheel} aria-label="色轮辅助">
+          <span className="wheelCrosshair" />
+          {colors.map((color, index) => {
+            const angle = (color.hsl.h * Math.PI) / 180;
+            const distance = color.hsl.s * 0.43;
+            return (
+              <span
+                className={selectedColor === index ? "wheelMarker selected" : "wheelMarker"}
+                key={`${color.hex}-wheel-${index}`}
+                style={{
+                  background: color.hex,
+                  color: readableTextColor(color.hex),
+                  left: `${50 + Math.cos(angle) * distance}%`,
+                  top: `${50 + Math.sin(angle) * distance}%`,
+                }}
+              >
+                {index + 1}
+              </span>
+            );
+          })}
+        </button>
+        <div className="wheelMeta">
+          <span>H {current.hsl.h}</span>
+          <span>S {current.hsl.s}%</span>
+          <span>L {current.hsl.l}%</span>
+        </div>
         <label>当前颜色</label>
         <div className="colorList">
           {colors.map((color, index) => (
